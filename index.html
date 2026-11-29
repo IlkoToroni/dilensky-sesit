@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#efeae2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131210">
+  <meta name="description" content="Sešit příjmů a výdajů pro autodílnu. Data zůstávají jen v tomto zařízení.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sešit">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Dílenský sešit</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <p id="boot" class="boot" role="status">Načítám sešit…</p>
+  <noscript><p class="boot">Sešit potřebuje zapnutý JavaScript. Data stejně nikam neodesílá.</p></noscript>
+
+  <div id="shell" class="shell" hidden>
+    <a class="skip" href="#ledger">Přeskočit na záznamy</a>
+    <header class="top">
+      <div class="top-bar">
+        <div class="brand-wrap">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="5" y="3" width="22" height="26" rx="3" fill="currentColor" opacity=".18"></rect>
+            <rect x="5" y="3" width="5" height="26" rx="2" fill="currentColor" opacity=".45"></rect>
+            <path d="M13 11h12M13 16h12M13 21h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <div>
+            <h1 class="brand">Dílenský sešit</h1>
+            <p class="brand-sub">Příjmy a výdaje</p>
+          </div>
+        </div>
+        <button type="button" id="open-data" class="text-btn">Data</button>
+      </div>
+      <p id="net" class="net" hidden>Jste offline. Zápisy zůstávají v tomto zařízení.</p>
+      <div class="month-nav">
+        <button type="button" id="month-prev" class="arrow" aria-label="Předchozí měsíc">‹</button>
+        <button type="button" id="month-label" class="month-label" aria-haspopup="dialog" aria-label="Vybrat měsíc">…</button>
+        <button type="button" id="month-next" class="arrow" aria-label="Další měsíc">›</button>
+      </div>
+      <div id="summary-live" aria-live="polite">
+        <div class="summary">
+          <div class="sum-cell">
+            <span class="sum-k">Výdaje</span>
+            <strong id="sum-expense" class="sum-v expense">0&nbsp;Kč</strong>
+          </div>
+          <div class="sum-cell">
+            <span class="sum-k">Příjmy</span>
+            <strong id="sum-income" class="sum-v income">0&nbsp;Kč</strong>
+          </div>
+          <div class="sum-cell">
+            <span class="sum-k" title="Příjmy minus výdaje">Zůstatek</span>
+            <strong id="sum-balance" class="sum-v zero">0&nbsp;Kč</strong>
+          </div>
+        </div>
+        <p id="all-time" class="all-time">Za celou dobu: výdaje 0&nbsp;Kč · příjmy 0&nbsp;Kč · zůstatek 0&nbsp;Kč</p>
+      </div>
+    </header>
+
+    <main id="ledger">
+      <section class="col col-expense" aria-labelledby="col-expense-title">
+        <h2 id="col-expense-title">Výdaje <span id="expense-count">0</span></h2>
+        <div id="expense-list" class="list"></div>
+      </section>
+      <section class="col col-income" aria-labelledby="col-income-title">
+        <h2 id="col-income-title">Příjmy <span id="income-count">0</span></h2>
+        <div id="income-list" class="list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="actions" class="actions" hidden>
+    <button type="button" id="add-expense" class="add add-expense">+ Výdaj</button>
+    <button type="button" id="add-income" class="add add-income">+ Příjem</button>
+  </div>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <form id="entry-form" autocomplete="off" novalidate>
+      <h2 id="entry-title">Nový výdaj</h2>
+      <div class="field">
+        <label for="amount">Částka (Kč)</label>
+        <input id="amount" name="amount" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="např. 1 250 nebo 350,50" aria-describedby="amount-preview">
+        <p id="amount-preview" class="preview"></p>
+      </div>
+      <div class="field">
+        <label id="note-label" for="note">Za co to bylo (povinné)</label>
+        <textarea id="note" name="note" rows="3" maxlength="400" autocapitalize="sentences" spellcheck="true" placeholder="např. brzdové destičky"></textarea>
+      </div>
+      <p id="entry-stamp" class="stamp" hidden></p>
+      <p id="form-error" class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="entry-cancel">Zrušit</button>
+        <button type="submit" class="btn btn-ink" id="entry-save">Uložit</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Smazat tento záznam?</h2>
+    <p id="confirm-body"></p>
+    <div class="dialog-actions">
+      <button type="button" id="confirm-cancel" class="btn">Zrušit</button>
+      <button type="button" id="confirm-ok" class="btn btn-danger">Smazat</button>
+    </div>
+  </dialog>
+
+  <dialog id="data-dialog" aria-labelledby="data-title">
+    <div class="dialog-scroll">
+    <h2 id="data-title">Data a záloha</h2>
+    <p class="panel-note">Záznamy zůstávají jen v tomto prohlížeči na tomto zařízení. Na jiném telefonu ani v jiném prohlížeči se neobjeví. Když smažete data prohlížeče, sešit zmizí.</p>
+    <div class="stack">
+      <button type="button" class="btn btn-ink" id="export-json">Stáhnout JSON zálohu</button>
+      <button type="button" class="btn" id="import-btn">Obnovit ze JSON zálohy</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+      <button type="button" class="btn" id="export-csv">Stáhnout CSV pro Excel</button>
+    </div>
+    <p class="help">CSV je pro Excel: středník a UTF-8. Zpět do sešitu patří JSON záloha.</p>
+    <p id="data-error" class="form-error" role="alert"></p>
+    <h3 class="section-title">Úložiště v zařízení</h3>
+    <p id="storage-status" class="status">Zjišťuji, jestli prohlížeč data podrží…</p>
+    <button type="button" class="btn" id="persist-btn">Povolit trvalé uložení</button>
+    <h3 class="section-title">Instalace na plochu</h3>
+    <div class="help">
+      <p>iPhone, Safari: Sdílet, pak Přidat na plochu. Otevírejte z ikony.</p>
+      <p>Android, Chrome: menu, pak Nainstalovat aplikaci.</p>
+    </div>
+    <button type="button" class="btn btn-ink" id="install-btn" hidden>Nainstalovat</button>
+    </div>
+    <div class="dialog-actions dialog-footer">
+      <button type="button" class="btn" id="data-close">Zavřít</button>
+    </div>
+  </dialog>
+
+  <dialog id="month-dialog" aria-labelledby="month-dialog-title">
+    <h2 id="month-dialog-title">Vybrat měsíc</h2>
+    <p class="help">Šipkami nebo přejetím prstem otevřete i prázdný měsíc. Na Macu fungují šipky vlevo a vpravo.</p>
+    <ul id="month-list" class="month-list"></ul>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="month-close">Zavřít</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./js/format.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
